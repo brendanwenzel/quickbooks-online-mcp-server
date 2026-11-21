@@ -25,6 +25,12 @@ describe('attachIntuitTid / getIntuitTid', () => {
     expect(getIntuitTid(attachIntuitTid({ x: 1 }, 'not a response'))).toBeUndefined();
   });
 
+  it('leaves errors alone when the response has malformed headers', () => {
+    const error = new Error('fixture');
+    expect(attachIntuitTid(error, { headers: 'not a header object' })).toBe(error);
+    expect(getIntuitTid(error)).toBeUndefined();
+  });
+
   it('does not overwrite an already attached id', () => {
     const err = attachIntuitTid({ intuit_tid: 'keep' }, res('other'));
     expect(getIntuitTid(err)).toBe('keep');

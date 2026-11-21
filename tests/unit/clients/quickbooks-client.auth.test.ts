@@ -80,7 +80,7 @@ const fakeServer = {
     return fakeServer;
   }),
   close: jest.fn(),
-  on: jest.fn(),
+  on: jest.fn<(event: string, listener: (error: Error) => void) => void>(),
   address: jest.fn(() => ({ address: '::', port: 8000, family: 'IPv6' })),
 };
 jest.unstable_mockModule('http', () => ({
@@ -202,10 +202,10 @@ describe('QuickbooksClient.authenticate', () => {
     // rather than immediately observing the previous test's leftover value.
     callbackHandler = undefined;
 
-    // Don't await — the flow is left waiting for a (never-arriving) valid callback.
-    void quickbooksClient.authenticate().catch(() => {});
+    const authPromise = quickbooksClient.authenticate();
 
     await untilCallbackRegistered();
+    await untilAuthorizeUriCalled(oauthInstances.at(-1)!);
 
     // Someone hitting the callback with a guessed/spoofed or stale state —
     // e.g. a replayed URL, or another concurrent auth attempt — must be
@@ -215,5 +215,11 @@ describe('QuickbooksClient.authenticate', () => {
 
     expect(res.writeHead).toHaveBeenCalledWith(400, { 'Content-Type': 'text/plain' });
     expect(createTokenDispatch).not.toHaveBeenCalled();
+
+    const stopError = new Error('fixture callback server stopped');
+    const stopped = expect(authPromise).rejects.toBe(stopError);
+    expect(fakeServer.on).toHaveBeenLastCalledWith('error', expect.any(Function));
+    fakeServer.on.mock.lastCall![1](stopError);
+    await stopped;
   });
 });

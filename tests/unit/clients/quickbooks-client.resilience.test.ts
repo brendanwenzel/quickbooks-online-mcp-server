@@ -73,17 +73,15 @@ jest.unstable_mockModule('node-quickbooks', () => ({
 
 jest.unstable_mockModule('open', () => ({ default: openMock }));
 
-// http.createServer must never be reached in these tests (production throws
-// before it; the rotation tests never fall back). If it is, serverCreated flips
-// so we can assert "no doomed browser flow was started".
+// Only tests for the interactive fallback should reach http.createServer.
 let serverCreated = false;
 const fakeServer = {
   listen: jest.fn((_port: unknown, _host: unknown, cb?: () => void) => {
-    if (cb) setImmediate(cb);
+    cb?.();
     return fakeServer;
   }),
   close: jest.fn(),
-  on: jest.fn(),
+  on: jest.fn<(event: string, listener: (error: Error) => void) => void>(),
   address: jest.fn(() => ({ address: '::', port: 8000, family: 'IPv6' })),
 };
 jest.unstable_mockModule('http', () => ({
@@ -120,16 +118,16 @@ function makeClient(overrides: Partial<{ environment: string; refreshToken: stri
   });
 }
 
-// Waits until the interactive flow binds its callback server (or the promise
-// settles), which is how these tests prove the interactive path was taken.
-async function flowStarted(authPromise: Promise<unknown>): Promise<boolean> {
-  return Promise.race([
-    (async () => {
-      for (let i = 0; i < 50 && !serverCreated; i++) await new Promise((r) => setImmediate(r));
-      return serverCreated;
-    })(),
-    authPromise.then(() => true).catch(() => true),
-  ]);
+async function expectInteractiveFlow(authPromise: Promise<unknown>): Promise<void> {
+  const settled = authPromise.catch((error: unknown) => error);
+  for (let i = 0; i < 50 && !serverCreated; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  expect(serverCreated).toBe(true);
+  const stopError = new Error('fixture callback server stopped');
+  expect(fakeServer.on).toHaveBeenLastCalledWith('error', expect.any(Function));
+  fakeServer.on.mock.lastCall![1](stopError);
+  expect(await settled).toBe(stopError);
 }
 const tokenOf = (client: unknown) => (client as { refreshToken?: string }).refreshToken;
 const envWithToken = (t: string) => `QUICKBOOKS_CLIENT_ID=x\nQUICKBOOKS_REFRESH_TOKEN=${t}\nQUICKBOOKS_REALM_ID=12345\n`;
@@ -295,7 +293,7 @@ describe('production dead-token handling', () => {
     });
     (client as unknown as { refreshToken?: string }).refreshToken = undefined;
 
-    expect(await flowStarted(client.authenticate())).toBe(true);
+    await expectInteractiveFlow(client.authenticate());
     expect(serverCreated).toBe(true);
   });
 
@@ -390,7 +388,7 @@ describe('sandbox transient handling', () => {
 
     // The localhost callback never completes in this harness, so the flow hangs;
     // asserting the server was created proves the dead-token path was taken.
-    expect(await flowStarted(client.authenticate())).toBe(true);
+    await expectInteractiveFlow(client.authenticate());
     expect(serverCreated).toBe(true);
   });
 });
