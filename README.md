@@ -5,9 +5,9 @@
 **A comprehensive Model Context Protocol (MCP) server for QuickBooks Online**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Tools](https://img.shields.io/badge/Tools-145-green.svg)](#available-tools)
+[![Tools](https://img.shields.io/badge/Tools-147-green.svg)](#available-tools)
 [![Entities](https://img.shields.io/badge/Entities-29-orange.svg)](#entities)
-[![Reports](https://img.shields.io/badge/Reports-11-purple.svg)](#reports)
+[![Reports](https://img.shields.io/badge/Reports-12-purple.svg)](#reports)
 [![Coverage](https://img.shields.io/badge/Coverage-100%25-brightgreen.svg)](#testing)
 [![Tests](https://img.shields.io/badge/Tests-396-blue.svg)](#testing)
 
@@ -19,13 +19,13 @@
 
 ## Overview
 
-This MCP server provides complete QuickBooks Online API integration for Claude Code and other MCP-compatible clients. It includes full CRUD operations for 29 entity types and 11 financial reports, giving you comprehensive access to QuickBooks Online functionality.
+This MCP server provides complete QuickBooks Online API integration for Claude Code and other MCP-compatible clients. It includes full CRUD operations for 29 entity types and 12 reports, giving you comprehensive access to QuickBooks Online functionality.
 
 ### Key Features
 
-- **145 Total Tools** - Complete coverage of QuickBooks Online API
+- **147 Total Tools** - Complete coverage of QuickBooks Online API
 - **29 Entity Types** - Full CRUD operations (Create, Read, Update, Delete, Search)
-- **11 Financial Reports** - Balance Sheet, P&L, Cash Flow, and more
+- **12 Reports** - Balance Sheet, P&L, Cash Flow, Transaction List, and more
 - **OAuth 2.0 Authentication** - Secure token-based authentication
 - **TypeScript** - Full type safety with Zod validation
 - **Tested** - Jest test suite with ESM support
@@ -159,6 +159,19 @@ Complete CRUD operations are available for all entity types:
 | **Customer Balance** | `get_customer_balance` | Current customer balances |
 | **Aged Payables** | `get_aged_payables` | Outstanding vendor bills |
 | **Vendor Expenses** | `get_vendor_expenses` | Expenses by vendor |
+| **Transaction List** | `get_transaction_list` | Register rows with cleared and online banking status |
+
+### Change Tracking
+
+| Tool Name | Description |
+|-----------|-------------|
+| `get_changed_entities` | What changed since a given time (change data capture) |
+
+Both tools below only read from QuickBooks.
+
+`get_transaction_list` takes `start_date` and `end_date` (or `date_macro`), `transaction_type`, `account`, `source_account_type`, `cleared`, `columns`, `sort_by`, `sort_order`, `group_by`, `accounting_method`, `customer`, `vendor`, `department` and `max_rows` (default 200, at most 1000). By default it returns `tx_date`, `txn_type`, `doc_num`, `name`, `memo`, `account_name`, `other_account`, `subt_nat_amount`, `is_cleared` and `olb_status`, one flat object per row. A capped result has `truncated: true`, and `missing_columns` names any requested column QuickBooks did not send. Intuit does not document `account` or `accounting_method` for this report. The server therefore also drops rows whose two accounts are both known and neither was requested, and marks rows it cannot check with `account_unverified`. The report covers the register only, so bank feed lines still in For Review do not appear.
+
+`get_changed_entities` takes `entities`, `changed_since` (ISO time, at most 30 days back) and `max_per_entity` (default 100). It returns each changed object's `Id`, `type` and `last_updated`, with `deleted: true` for deletions. QuickBooks returns at most 1000 objects per request, and `api_limit_reached` marks a result that hit that limit. `JournalCode`, `TaxAgency`, `TimeActivity`, `TaxCode` and `TaxRate` are not supported by QuickBooks.
 
 ---
 

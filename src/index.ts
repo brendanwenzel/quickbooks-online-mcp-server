@@ -204,6 +204,10 @@ import { GetAgedPayablesTool } from "./tools/get-aged-payables.tool.js";
 import { GetVendorExpensesTool } from "./tools/get-vendor-expenses.tool.js";
 import { GetVendorBalanceTool } from "./tools/get-vendor-balance.tool.js";
 
+// Register and change tracking tools (read-only)
+import { GetTransactionListTool } from "./tools/get-transaction-list.tool.js";
+import { GetChangedEntitiesTool } from "./tools/get-changed-entities.tool.js";
+
 const main = async () => {
   // Create an MCP server
   const server = QuickbooksMCPServer.GetServer();
@@ -433,6 +437,10 @@ const main = async () => {
   RegisterTool(server, GetAgedPayablesTool);
   RegisterTool(server, GetVendorExpensesTool);
   RegisterTool(server, GetVendorBalanceTool);
+
+  // Add register and change tracking tools (read-only)
+  RegisterTool(server, GetTransactionListTool);
+  RegisterTool(server, GetChangedEntitiesTool);
 
   // Start receiving messages on stdin and sending messages on stdout
   const transport = new StdioServerTransport();
